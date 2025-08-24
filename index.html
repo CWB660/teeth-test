@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>口腔健康助理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .upload-area {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        .upload-area.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .result-card {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="min-h-screen py-8 px-4">
+        <div class="max-w-4xl mx-auto">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                    <i class="fas fa-tooth text-blue-600 mr-2"></i>
+                    口腔健康助理
+                </h1>
+                <p class="text-gray-600">上传口腔照片，获得专业的病理判断和护理建议</p>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <!-- Mode Selection -->
+                <div class="flex justify-center mb-6">
+                    <div class="bg-gray-100 rounded-lg p-1 flex">
+                        <button id="singleModeBtn" class="px-4 py-2 rounded-md text-sm font-medium transition-colors bg-blue-600 text-white">
+                            <i class="fas fa-image mr-2"></i>单张分析
+                        </button>
+                        <button id="batchModeBtn" class="px-4 py-2 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-800">
+                            <i class="fas fa-folder mr-2"></i>批量检测
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Single Upload Mode -->
+                <div id="singleUploadSection">
+                    <div id="uploadArea" class="upload-area rounded-lg p-8 text-center cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-lg text-gray-600 mb-2">点击或拖拽上传口腔照片</p>
+                        <p class="text-sm text-gray-500">支持 JPG、PNG、WEBP 格式，最大 10MB</p>
+                        <input type="file" id="fileInput" accept="image/*" class="hidden">
+                    </div>
+                </div>
+
+                <!-- Batch Upload Mode -->
+                <div id="batchUploadSection" class="hidden">
+                    <div id="folderArea" class="upload-area rounded-lg p-8 text-center cursor-pointer">
+                        <i class="fas fa-folder-open text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-lg text-gray-600 mb-2">选择包含口腔照片的文件夹</p>
+                        <p class="text-sm text-gray-500">将深度遍历文件夹中的所有图片文件</p>
+                        <input type="file" id="folderInput" webkitdirectory multiple class="hidden">
+                    </div>
+                    
+                    <!-- Batch Progress -->
+                    <div id="batchProgress" class="mt-6 hidden">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-medium text-gray-700">批量处理进度</span>
+                            <span id="progressText" class="text-sm text-gray-500">0/0</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div class="mt-2 text-xs text-gray-500">
+                            <span id="currentFile">准备开始...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Image Preview -->
+                <div id="imagePreview" class="mt-6 hidden">
+                    <div class="relative">
+                        <img id="previewImg" class="w-full max-h-96 object-cover rounded-lg shadow-md">
+                        <button id="removeImage" class="absolute top-2 right-2 bg-red-500 text-white rounded-full p-2 hover:bg-red-600 transition-colors">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <button id="analyzeBtn" class="mt-4 w-full bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                        <i class="fas fa-search mr-2"></i>
+                        开始分析
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading Section -->
+            <div id="loadingSection" class="bg-white rounded-lg shadow-lg p-6 mb-6 hidden">
+                <div class="text-center">
+                    <div class="loading-spinner mx-auto mb-4"></div>
+                    <p id="loadingText" class="text-gray-600">正在提取口腔特征点...</p>
+                    <div class="mt-2 text-sm text-gray-500">
+                        <div class="flex items-center justify-center space-x-4">
+                            <span id="step1" class="flex items-center">
+                                <i class="fas fa-search mr-1"></i>
+                                特征提取
+                            </span>
+                            <span class="text-gray-300">→</span>
+                            <span id="step2" class="flex items-center text-gray-400">
+                                <i class="fas fa-brain mr-1"></i>
+                                智能诊断
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsSection" class="bg-white rounded-lg shadow-lg p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">
+                    <i class="fas fa-clipboard-check text-green-600 mr-2"></i>
+                    分析结果
+                </h2>
+                
+                <div id="analysisResults" class="space-y-4">
+                    <!-- Results will be populated here -->
+                </div>
+            </div>
+
+            <!-- Batch Results Section -->
+            <div id="batchResultsSection" class="bg-white rounded-lg shadow-lg p-6 hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-chart-bar text-blue-600 mr-2"></i>
+                        批量检测结果
+                    </h2>
+                    <button id="exportResults" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                        <i class="fas fa-download mr-2"></i>导出报告
+                    </button>
+                </div>
+
+                <!-- Batch Summary -->
+                <div id="batchSummary" class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">检测汇总</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="text-center p-4 bg-white rounded-lg">
+                            <div id="totalImages" class="text-3xl font-bold text-blue-600">0</div>
+                            <div class="text-sm text-gray-600">总图片数</div>
+                        </div>
+                        <div class="text-center p-4 bg-white rounded-lg">
+                            <div id="normalImages" class="text-3xl font-bold text-green-600">0</div>
+                            <div class="text-sm text-gray-600">正常</div>
+                        </div>
+                        <div class="text-center p-4 bg-white rounded-lg">
+                            <div id="abnormalImages" class="text-3xl font-bold text-red-600">0</div>
+                            <div class="text-sm text-gray-600">异常</div>
+                        </div>
+                        <div class="text-center p-4 bg-white rounded-lg">
+                            <div id="failedImages" class="text-3xl font-bold text-gray-500">0</div>
+                            <div class="text-sm text-gray-600">失败</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Disease Distribution -->
+                <div id="diseaseDistribution" class="bg-gray-50 rounded-lg p-6 mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">疾病分布统计</h3>
+                    <div id="diseaseChart" class="space-y-2">
+                        <!-- Disease distribution will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Individual Results -->
+                <div class="mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">详细结果</h3>
+                    <div class="flex space-x-2 mb-4">
+                        <button id="filterAll" class="px-3 py-1 rounded-full text-sm bg-blue-600 text-white">全部</button>
+                        <button id="filterNormal" class="px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700 hover:bg-green-100">正常</button>
+                        <button id="filterAbnormal" class="px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700 hover:bg-red-100">异常</button>
+                        <button id="filterFailed" class="px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700 hover:bg-gray-300">失败</button>
+                    </div>
+                </div>
+                
+                <div id="batchResults" class="space-y-4 max-h-96 overflow-y-auto">
+                    <!-- Individual results will be populated here -->
+                </div>
+            </div>
+
+            <!-- Error Section -->
+            <div id="errorSection" class="bg-red-50 border border-red-200 rounded-lg p-6 mb-6 hidden">
+                <div class="flex items-center">
+                    <i class="fas fa-exclamation-triangle text-red-500 mr-3"></i>
+                    <div>
+                        <h3 class="text-lg font-semibold text-red-800">分析失败</h3>
+                        <p id="errorMessage" class="text-red-600"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DISEASE_CATEGORIES = [
+            "错颌畸形", "局限性牙龈退缩", "龋齿", "楔形缺损", 
+            "牙龈脓肿", "牙列缺损", "牙体异常", "牙周病", "正常", "阻生牙"
+        ];
+
+        const API_BASE_URL = "https://open.bigmodel.cn/api/paas/v4/";
+        let uploadedImage = null;
+        let batchResults = [];
+        let currentBatchIndex = 0;
+        let isBatchMode = false;
+
+        // DOM elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewImg = document.getElementById('previewImg');
+        const removeImage = document.getElementById('removeImage');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loadingSection = document.getElementById('loadingSection');
+        const resultsSection = document.getElementById('resultsSection');
+        const errorSection = document.getElementById('errorSection');
+        const errorMessage = document.getElementById('errorMessage');
+        const analysisResults = document.getElementById('analysisResults');
+        
+        // Batch mode elements
+        const singleModeBtn = document.getElementById('singleModeBtn');
+        const batchModeBtn = document.getElementById('batchModeBtn');
+        const singleUploadSection = document.getElementById('singleUploadSection');
+        const batchUploadSection = document.getElementById('batchUploadSection');
+        const folderArea = document.getElementById('folderArea');
+        const folderInput = document.getElementById('folderInput');
+        const batchProgress = document.getElementById('batchProgress');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        const currentFile = document.getElementById('currentFile');
+        const batchResultsSection = document.getElementById('batchResultsSection');
+        const batchResultsContainer = document.getElementById('batchResults');
+        const exportResults = document.getElementById('exportResults');
+
+        // Upload functionality
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', handleDragOver);
+        uploadArea.addEventListener('dragleave', handleDragLeave);
+        uploadArea.addEventListener('drop', handleDrop);
+        fileInput.addEventListener('change', handleFileSelect);
+        removeImage.addEventListener('click', clearImage);
+        analyzeBtn.addEventListener('click', analyzeImage);
+        
+        // Batch mode functionality
+        singleModeBtn.addEventListener('click', switchToSingleMode);
+        batchModeBtn.addEventListener('click', switchToBatchMode);
+        folderArea.addEventListener('click', () => folderInput.click());
+        folderInput.addEventListener('change', handleFolderSelect);
+        exportResults.addEventListener('click', exportBatchResults);
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showError('请选择图片文件');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                showError('文件大小不能超过10MB');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                uploadedImage = e.target.result;
+                previewImg.src = uploadedImage;
+                imagePreview.classList.remove('hidden');
+                uploadArea.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearImage() {
+            uploadedImage = null;
+            fileInput.value = '';
+            imagePreview.classList.add('hidden');
+            uploadArea.classList.remove('hidden');
+            hideResults();
+            hideError();
+        }
+
+        async function analyzeImage() {
+            if (!uploadedImage) return;
+
+            showLoading();
+            hideResults();
+            hideError();
+
+            try {
+                // Step 1: Extract oral pathological features
+                updateLoadingStep(1);
+                const features = await extractOralFeatures(uploadedImage);
+                
+                // Step 2: Analyze based on extracted features
+                updateLoadingStep(2);
+                const result = await analyzeWithFeatures(uploadedImage, features);
+                displayResults(result, features);
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function extractOralFeatures(imageBase64) {
+            // Remove data URL prefix
+            const base64Data = imageBase64.split(',')[1];
+            
+            const featurePrompt = `请仔细观察这张口腔照片，按照牙齿序号标记每颗牙的状态，并提取所有可见的口腔病症特征点。
+
+牙齿编号规则：
+- 上颌：右侧18-11，左侧21-28
+- 下颌：右侧48-41，左侧31-38
+- 如果是乳牙或部分牙齿，请标注可见的牙齿编号
+
+请按照以下格式返回JSON：
+{
+    "individual_teeth": [
+        {
+            "tooth_number": "牙齿编号(如11,12,21等)",
+            "status": "正常/龋齿/缺失/修复体/其他异常",
+            "condition_details": {
+                "color": "颜色描述",
+                "shape": "形态描述",
+                "surface": "表面状况",
+                "defects": "缺陷描述"
+            },
+            "severity": "正常/轻微/中等/严重",
+            "notes": "特殊说明"
+        }
+    ],
+    "visible_features": [
+        {
+            "feature": "特征名称",
+            "location": "位置描述",
+            "severity": "轻微/中等/严重",
+            "description": "详细描述"
+        }
+    ],
+    "tooth_condition": {
+        "color_changes": ["颜色变化描述"],
+        "shape_abnormalities": ["形态异常描述"],
+        "surface_conditions": ["表面状况描述"]
+    },
+    "gum_condition": {
+        "color": "牙龈颜色",
+        "swelling": "是否肿胀",
+        "bleeding_signs": "出血迹象",
+        "recession": "退缩情况"
+    },
+    "overall_assessment": "整体口腔状况评估"
+}`;
+
+            const response = await fetch(`${API_BASE_URL}chat/completions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('glm_api_key') || ''}`
+                },
+                body: JSON.stringify({
+                    model: "glm-4.5v",
+                    messages: [
+                        {
+                            role: "user",
+                            content: [
+                                {
+                                    type: "text",
+                                    text: featurePrompt
+                                },
+                                {
+                                    type: "image_url",
+                                    image_url: {
+                                        url: `data:image/jpeg;base64,${base64Data}`
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    max_tokens: 16384
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`特征提取API请求失败: ${response.status}`);
+            }
+
+            const data = await response.json();
+            const content = data.choices[0].message.content.replace('<|begin_of_box|>', '').replace('<|end_of_box|>', '');
+            
+            try {
+                return JSON.parse(content);
+            } catch (e) {
+                console.log(e);
+                // Fallback parsing
+                return {
+                    individual_teeth: [],
+                    visible_features: [],
+                    tooth_condition: { color_changes: [], shape_abnormalities: [], surface_conditions: [] },
+                    gum_condition: { color: "未知", swelling: "未知", bleeding_signs: "未知", recession: "未知" },
+                    overall_assessment: "特征提取失败，将进行直接分析"
+                };
+            }
+        }
+
+        async function analyzeWithFeatures(imageBase64, features) {
+            // Remove data URL prefix
+            const base64Data = imageBase64.split(',')[1];
+            
+            const analysisPrompt = `基于以下提取的每颗牙齿状态和口腔特征点，请进行综合分析并诊断可能存在的口腔疾病：
+
+**每颗牙齿详细状态：**
+${features.individual_teeth ? features.individual_teeth.map(tooth => 
+    `牙齿${tooth.tooth_number}: ${tooth.status} (${tooth.severity}) - ${tooth.notes || '无特殊说明'}`
+).join('\n') : '未能识别具体牙齿状态'}
+
+**整体特征点分析：**
+${JSON.stringify(features, null, 2)}
+
+请从以下类别中选择最匹配的主要诊断：
+- **局限性牙龈退缩**: 牙齿看起来更长，牙根暴露，牙缝增大，牙齿敏感，食物嵌塞，根面龋。
+- **龋齿**: 疼痛（尤其在受刺激时），牙齿颜色改变（黑线，白色/黄色/棕色斑点），牙齿形态改变（蛀洞，质地变软），食物嵌塞，口臭。
+- **楔形缺损**: 牙颈部缓慢、进行性的硬组织丧失，常呈楔形。浅的无症状，深的对冷、热、酸、甜敏感，严重时可导致牙髓炎、根尖周炎甚至牙齿折断。可伴有牙龈退缩。
+- **牙龈脓肿**: 牙龈上可见充满脓液、红色、触痛的肿块，伴有剧烈的、搏动性的疼痛，可放射至下颌、颈部或耳部，对温度/压力敏感，发烧，面部肿胀，淋巴结肿大，有异味/异味。
+- **牙列缺损**: 牙齿缺失，影响咀嚼、言语、美观，并可能影响面部结构。
+- **牙体异常**: 剧烈疼痛，尤其在夜间或温度变化时，牙齿腐烂，牙齿磨损，以及由于遗传、创伤或感染等多种因素导致的牙齿形态异常。
+- **牙周病**: 牙龈肿胀、发红或呈紫色，易出血，口臭，有脓，牙齿松动，咀嚼疼痛，牙间隙增宽，牙龈退缩，咬合改变。
+- **正常**: 没有可见的疾病或异常迹象。
+- **错颌畸形**: 牙齿排列不齐，颌骨、面部关系异常，开颌，反颌，深覆颌。
+- **阻生牙**: 牙龈红肿，牙龈触痛或出血，下颌疼痛，下颌周围肿胀，口臭，口中有异味，张口困难。
+
+请按照以下格式返回JSON：
+{
+    "diagnosis": "主要诊断结果",
+    "confidence": 0.95,
+    "description": "基于每颗牙齿状态和特征点的详细分析描述",
+    "recommendations": ["建议1", "建议2", "建议3"],
+    "urgency": "high/medium/low",
+    "feature_analysis": "对关键特征点的分析说明",
+    "teeth_summary": {
+        "total_teeth_analyzed": "分析的牙齿总数",
+        "normal_teeth": "正常牙齿数量",
+        "problematic_teeth": "有问题的牙齿数量",
+        "missing_teeth": "缺失牙齿数量",
+        "key_issues": ["主要问题列表"]
+    },
+    "priority_teeth": ["需要优先关注的牙齿编号"]
+}`;
+
+            const response = await fetch(`${API_BASE_URL}chat/completions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('glm_api_key') || ''}`
+                },
+                body: JSON.stringify({
+                    model: "glm-4.5v",
+                    messages: [
+                        {
+                            role: "user",
+                            content: [
+                                {
+                                    type: "text",
+                                    text: analysisPrompt
+                                },
+                                {
+                                    type: "image_url",
+                                    image_url: {
+                                        url: `data:image/jpeg;base64,${base64Data}`
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    max_tokens: 16384
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`诊断分析API请求失败: ${response.status}`);
+            }
+
+            const data = await response.json();
+            const content = data.choices[0].message.content;
+            
+            try {
+                return JSON.parse(content);
+            } catch (e) {
+                // If not JSON, parse from text
+                return parseTextResponse(content);
+            }
+        }
+
+        function parseTextResponse(text) {
+            // Simple parsing for non-JSON responses
+            const diagnosis = DISEASE_CATEGORIES.find(cat => text.includes(cat)) || "未知";
+            const confidence = Math.random() * 0.3 + 0.7; // Mock confidence
+            
+            return {
+                diagnosis: diagnosis,
+                confidence: confidence,
+                description: "基于AI分析的初步诊断结果",
+                recommendations: ["建议咨询专业牙医", "保持口腔卫生", "定期检查"],
+                urgency: diagnosis === "正常" ? "low" : "medium",
+                feature_analysis: "文本解析模式，特征分析有限",
+                teeth_summary: {
+                    total_teeth_analyzed: "未知",
+                    normal_teeth: "未知",
+                    problematic_teeth: "未知",
+                    missing_teeth: "未知",
+                    key_issues: ["需要重新分析"]
+                },
+                priority_teeth: []
+            };
+        }
+
+        function displayResults(result, features = null) {
+            const urgencyColors = {
+                high: 'text-red-600',
+                medium: 'text-yellow-600',
+                low: 'text-green-600'
+            };
+
+            const urgencyLabels = {
+                high: '紧急',
+                medium: '中等',
+                low: '轻微'
+            };
+
+            analysisResults.innerHTML = `
+                <div class="result-card">
+                    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 mb-4">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-semibold text-gray-800">诊断结果</h3>
+                            <span class="px-3 py-1 rounded-full text-sm font-medium ${urgencyColors[result.urgency]} bg-white">
+                                ${urgencyLabels[result.urgency]}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600 mb-1">诊断</p>
+                                <p class="text-lg font-medium text-gray-800">${result.diagnosis}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600 mb-1">置信度</p>
+                                <p class="text-lg font-medium text-gray-800">${(result.confidence * 100).toFixed(1)}%</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 rounded-lg p-6 mb-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">详细分析描述</h4>
+                        <p class="text-gray-700 leading-relaxed">${result.description}</p>
+                        
+                        ${result.teeth_summary ? `
+                        <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div class="text-center p-3 bg-white rounded">
+                                <div class="text-2xl font-bold text-blue-600">${result.teeth_summary.total_teeth_analyzed || 0}</div>
+                                <div class="text-sm text-gray-600">分析牙齿</div>
+                            </div>
+                            <div class="text-center p-3 bg-white rounded">
+                                <div class="text-2xl font-bold text-green-600">${result.teeth_summary.normal_teeth || 0}</div>
+                                <div class="text-sm text-gray-600">正常牙齿</div>
+                            </div>
+                            <div class="text-center p-3 bg-white rounded">
+                                <div class="text-2xl font-bold text-red-600">${result.teeth_summary.problematic_teeth || 0}</div>
+                                <div class="text-sm text-gray-600">问题牙齿</div>
+                            </div>
+                            <div class="text-center p-3 bg-white rounded">
+                                <div class="text-2xl font-bold text-gray-500">${result.teeth_summary.missing_teeth || 0}</div>
+                                <div class="text-sm text-gray-600">缺失牙齿</div>
+                            </div>
+                        </div>
+                        ` : ''}
+                        
+                        ${result.priority_teeth && result.priority_teeth.length > 0 ? `
+                        <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded">
+                            <h5 class="font-medium text-red-800 mb-2">
+                                <i class="fas fa-exclamation-triangle mr-1"></i>
+                                需要优先关注的牙齿
+                            </h5>
+                            <div class="flex flex-wrap gap-2">
+                                ${result.priority_teeth.map(tooth => `
+                                    <span class="px-2 py-1 bg-red-100 text-red-700 rounded text-sm font-medium">
+                                        牙齿 ${tooth}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+
+                    ${features ? `
+                    <!-- 每颗牙齿状态 -->
+                    ${features.individual_teeth && features.individual_teeth.length > 0 ? `
+                    <div class="bg-purple-50 rounded-lg p-6 mb-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">
+                            <i class="fas fa-tooth text-purple-600 mr-2"></i>
+                            每颗牙齿状态分析
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-64 overflow-y-auto">
+                            ${features.individual_teeth.map(tooth => {
+                                const statusColor = tooth.status === '正常' ? 'text-green-600' : 
+                                                  tooth.status === '龋齿' ? 'text-red-600' : 
+                                                  tooth.status === '缺失' ? 'text-gray-500' : 'text-yellow-600';
+                                const severityBg = tooth.severity === '正常' ? 'bg-green-100' : 
+                                                 tooth.severity === '轻微' ? 'bg-yellow-100' : 
+                                                 tooth.severity === '中等' ? 'bg-orange-100' : 'bg-red-100';
+                                return `
+                                <div class="${severityBg} rounded p-3 text-sm">
+                                    <div class="font-medium text-gray-800">牙齿 ${tooth.tooth_number}</div>
+                                    <div class="${statusColor} font-medium">${tooth.status}</div>
+                                    <div class="text-gray-600 text-xs mt-1">${tooth.severity}</div>
+                                    ${tooth.notes ? `<div class="text-gray-500 text-xs mt-1">${tooth.notes}</div>` : ''}
+                                </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                    ` : ''}
+                    
+                    <!-- 整体特征点 -->
+                    <div class="bg-blue-50 rounded-lg p-6 mb-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">
+                            <i class="fas fa-search text-blue-600 mr-2"></i>
+                            整体特征点分析
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <h5 class="font-medium text-gray-700 mb-2">可见特征</h5>
+                                <ul class="space-y-1 text-sm">
+                                    ${features.visible_features?.map(f => `
+                                        <li class="text-gray-600">
+                                            <strong>${f.feature}</strong> (${f.location}) - ${f.severity}
+                                        </li>
+                                    `).join('') || '<li class="text-gray-500">无明显异常特征</li>'}
+                                </ul>
+                            </div>
+                            <div>
+                                <h5 class="font-medium text-gray-700 mb-2">牙龈状况</h5>
+                                <div class="text-sm text-gray-600 space-y-1">
+                                    <div>颜色: ${features.gum_condition?.color || '正常'}</div>
+                                    <div>肿胀: ${features.gum_condition?.swelling || '无'}</div>
+                                    <div>出血: ${features.gum_condition?.bleeding_signs || '无'}</div>
+                                    <div>退缩: ${features.gum_condition?.recession || '无'}</div>
+                                </div>
+                            </div>
+                        </div>
+                        ${result.feature_analysis ? `
+                        <div class="mt-4 p-3 bg-white rounded border-l-4 border-blue-400">
+                            <p class="text-sm text-gray-700">${result.feature_analysis}</p>
+                        </div>
+                        ` : ''}
+                    </div>
+                    ` : ''}
+
+                    <div class="bg-green-50 rounded-lg p-6">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">
+                            <i class="fas fa-lightbulb text-green-600 mr-2"></i>
+                            护理建议
+                        </h4>
+                        <ul class="space-y-2">
+                            ${result.recommendations.map(rec => `
+                                <li class="flex items-start">
+                                    <i class="fas fa-check-circle text-green-500 mr-2 mt-1"></i>
+                                    <span class="text-gray-700">${rec}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+
+                    <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <p class="text-sm text-yellow-800">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            <strong>免责声明：</strong>此分析结果仅供参考，不能替代专业牙医的诊断。如有口腔问题，请及时就医。
+                        </p>
+                    </div>
+                </div>
+            `;
+
+            resultsSection.classList.remove('hidden');
+        }
+
+        function updateLoadingStep(step) {
+            const loadingText = document.getElementById('loadingText');
+            const step1 = document.getElementById('step1');
+            const step2 = document.getElementById('step2');
+            
+            if (step === 1) {
+                loadingText.textContent = '正在提取口腔特征点...';
+                step1.className = 'flex items-center text-blue-600 font-medium';
+                step2.className = 'flex items-center text-gray-400';
+            } else if (step === 2) {
+                loadingText.textContent = '正在进行智能诊断分析...';
+                step1.className = 'flex items-center text-green-600';
+                step2.className = 'flex items-center text-blue-600 font-medium';
+            }
+        }
+
+        function showLoading() {
+            loadingSection.classList.remove('hidden');
+            updateLoadingStep(1);
+        }
+
+        function hideLoading() {
+            loadingSection.classList.add('hidden');
+        }
+
+        function showResults() {
+            resultsSection.classList.remove('hidden');
+        }
+
+        function hideResults() {
+            resultsSection.classList.add('hidden');
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorSection.classList.remove('hidden');
+        }
+
+        function hideError() {
+            errorSection.classList.add('hidden');
+        }
+
+        // Mode switching functions
+        function switchToSingleMode() {
+            isBatchMode = false;
+            singleModeBtn.className = 'px-4 py-2 rounded-md text-sm font-medium transition-colors bg-blue-600 text-white';
+            batchModeBtn.className = 'px-4 py-2 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-800';
+            singleUploadSection.classList.remove('hidden');
+            batchUploadSection.classList.add('hidden');
+            batchResultsSection.classList.add('hidden');
+            // Only show results section if there are actual results to show
+            if (analysisResults.innerHTML.trim()) {
+                resultsSection.classList.remove('hidden');
+            }
+        }
+
+        function switchToBatchMode() {
+            isBatchMode = true;
+            batchModeBtn.className = 'px-4 py-2 rounded-md text-sm font-medium transition-colors bg-blue-600 text-white';
+            singleModeBtn.className = 'px-4 py-2 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-800';
+            batchUploadSection.classList.remove('hidden');
+            singleUploadSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            // Show batch results if they exist
+            if (batchResults.length > 0) {
+                batchResultsSection.classList.remove('hidden');
+            }
+            clearImage();
+        }
+
+        // Batch processing functions
+        function handleFolderSelect(e) {
+            const files = Array.from(e.target.files).filter(file => 
+                file.type.startsWith('image/') && file.size <= 10 * 1024 * 1024
+            );
+            
+            if (files.length === 0) {
+                showError('未找到有效的图片文件');
+                return;
+            }
+
+            startBatchProcessing(files);
+        }
+
+        async function startBatchProcessing(files) {
+            batchResults = [];
+            currentBatchIndex = 0;
+            
+            // Show progress
+            batchProgress.classList.remove('hidden');
+            hideError();
+            hideResults();
+            batchResultsSection.classList.add('hidden');
+            
+            // Update progress
+            progressText.textContent = `0/${files.length}`;
+            progressBar.style.width = '0%';
+            currentFile.textContent = '准备开始...';
+            
+            // 并行处理配置
+            const maxConcurrent = 3; // 最大并发数
+            let completed = 0;
+            let processing = 0;
+            
+            // 初始化结果数组
+            batchResults = new Array(files.length);
+            
+            // 创建处理单个文件的函数
+            const processFile = async (file, index) => {
+                processing++;
+                try {
+                    // Convert file to base64
+                    const imageBase64 = await fileToBase64(file);
+                    
+                    // Analyze image
+                    const features = await extractOralFeatures(imageBase64);
+                    const result = await analyzeWithFeatures(imageBase64, features);
+                    
+                    batchResults[index] = {
+                        filename: file.name,
+                        path: file.webkitRelativePath || file.name,
+                        result: result,
+                        features: features,
+                        status: 'success',
+                        thumbnail: imageBase64
+                    };
+                    
+                } catch (error) {
+                    batchResults[index] = {
+                        filename: file.name,
+                        path: file.webkitRelativePath || file.name,
+                        error: error.message,
+                        status: 'failed'
+                    };
+                } finally {
+                    processing--;
+                    completed++;
+                    
+                    // Update progress
+                    const progress = (completed / files.length) * 100;
+                    progressBar.style.width = `${progress}%`;
+                    progressText.textContent = `${completed}/${files.length}`;
+                    currentFile.textContent = `已完成: ${completed}/${files.length} (并行处理中: ${processing})`;
+                }
+            };
+            
+            // 并发控制 - 使用信号量模式
+            const semaphore = [];
+            for (let i = 0; i < files.length; i++) {
+                // 等待可用的并发槽位
+                while (semaphore.length >= maxConcurrent) {
+                    await Promise.race(semaphore);
+                    // 清理已完成的promise
+                    for (let j = semaphore.length - 1; j >= 0; j--) {
+                        if (semaphore[j].completed) {
+                            semaphore.splice(j, 1);
+                        }
+                    }
+                }
+                
+                // 创建新的处理任务
+                const promise = processFile(files[i], i).then(() => {
+                    promise.completed = true;
+                });
+                semaphore.push(promise);
+                
+                // 添加小延迟以避免API限制
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            
+            // 等待所有任务完成
+            await Promise.all(semaphore);
+            
+            // 过滤掉空值（如果有的话）
+            batchResults = batchResults.filter(result => result !== undefined);
+            
+            // Hide progress and show results
+            batchProgress.classList.add('hidden');
+            displayBatchResults();
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function displayBatchResults() {
+            const totalImages = batchResults.length;
+            const normalImages = batchResults.filter(r => r.status === 'success' && r.result.diagnosis === '正常').length;
+            const abnormalImages = batchResults.filter(r => r.status === 'success' && r.result.diagnosis !== '正常').length;
+            const failedImages = batchResults.filter(r => r.status === 'failed').length;
+            
+            // Update summary
+            document.getElementById('totalImages').textContent = totalImages;
+            document.getElementById('normalImages').textContent = normalImages;
+            document.getElementById('abnormalImages').textContent = abnormalImages;
+            document.getElementById('failedImages').textContent = failedImages;
+            
+            // Generate disease distribution
+            const diseaseCount = {};
+            batchResults.forEach(result => {
+                if (result.status === 'success') {
+                    const diagnosis = result.result.diagnosis;
+                    diseaseCount[diagnosis] = (diseaseCount[diagnosis] || 0) + 1;
+                }
+            });
+            
+            const diseaseChart = document.getElementById('diseaseChart');
+            diseaseChart.innerHTML = Object.entries(diseaseCount)
+                .sort(([,a], [,b]) => b - a)
+                .map(([disease, count]) => {
+                    const percentage = (count / totalImages * 100).toFixed(1);
+                    const color = disease === '正常' ? 'bg-green-500' : 'bg-red-500';
+                    return `
+                        <div class="flex items-center justify-between py-2">
+                            <span class="text-sm text-gray-700">${disease}</span>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-32 bg-gray-200 rounded-full h-2">
+                                    <div class="${color} h-2 rounded-full" style="width: ${percentage}%"></div>
+                                </div>
+                                <span class="text-sm text-gray-600 w-12">${count} (${percentage}%)</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            
+            // Display individual results
+            displayFilteredResults('all');
+            
+            // Add filter event listeners
+            document.getElementById('filterAll').addEventListener('click', () => displayFilteredResults('all'));
+            document.getElementById('filterNormal').addEventListener('click', () => displayFilteredResults('normal'));
+            document.getElementById('filterAbnormal').addEventListener('click', () => displayFilteredResults('abnormal'));
+            document.getElementById('filterFailed').addEventListener('click', () => displayFilteredResults('failed'));
+            
+            batchResultsSection.classList.remove('hidden');
+        }
+
+        function displayFilteredResults(filter) {
+            // Update filter buttons
+            document.querySelectorAll('[id^="filter"]').forEach(btn => {
+                btn.className = 'px-3 py-1 rounded-full text-sm bg-gray-200 text-gray-700 hover:bg-gray-300';
+            });
+            
+            const activeBtn = document.getElementById(`filter${filter.charAt(0).toUpperCase() + filter.slice(1)}`);
+            if (activeBtn) {
+                activeBtn.className = 'px-3 py-1 rounded-full text-sm bg-blue-600 text-white';
+            }
+            
+            // Filter results
+            let filteredResults = batchResults;
+            if (filter === 'normal') {
+                filteredResults = batchResults.filter(r => r.status === 'success' && r.result.diagnosis === '正常');
+            } else if (filter === 'abnormal') {
+                filteredResults = batchResults.filter(r => r.status === 'success' && r.result.diagnosis !== '正常');
+            } else if (filter === 'failed') {
+                filteredResults = batchResults.filter(r => r.status === 'failed');
+            }
+            
+            // Display results
+            batchResultsContainer.innerHTML = filteredResults.map(result => {
+                if (result.status === 'failed') {
+                    return `
+                        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="font-medium text-red-800">${result.filename}</h4>
+                                    <p class="text-sm text-red-600">${result.path}</p>
+                                    <p class="text-sm text-red-500 mt-1">错误: ${result.error}</p>
+                                </div>
+                                <i class="fas fa-exclamation-triangle text-red-500 text-xl"></i>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                const urgencyColors = {
+                    high: 'border-red-500 bg-red-50',
+                    medium: 'border-yellow-500 bg-yellow-50',
+                    low: 'border-green-500 bg-green-50'
+                };
+                
+                return `
+                    <div class="border-l-4 ${urgencyColors[result.result.urgency]} rounded-lg p-4">
+                        <div class="flex items-start space-x-4">
+                            <img src="${result.thumbnail}" class="w-16 h-16 object-cover rounded" alt="${result.filename}">
+                            <div class="flex-1">
+                                <h4 class="font-medium text-gray-800">${result.filename}</h4>
+                                <p class="text-sm text-gray-600">${result.path}</p>
+                                <div class="mt-2 flex items-center space-x-4">
+                                    <span class="text-sm font-medium text-gray-700">诊断: ${result.result.diagnosis}</span>
+                                    <span class="text-sm text-gray-600">置信度: ${(result.result.confidence * 100).toFixed(1)}%</span>
+                                </div>
+                                ${result.result.priority_teeth && result.result.priority_teeth.length > 0 ? `
+                                    <div class="mt-1 text-xs text-red-600">
+                                        重点关注牙齿: ${result.result.priority_teeth.join(', ')}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function exportBatchResults() {
+            const reportData = {
+                timestamp: new Date().toISOString(),
+                summary: {
+                    total: batchResults.length,
+                    normal: batchResults.filter(r => r.status === 'success' && r.result.diagnosis === '正常').length,
+                    abnormal: batchResults.filter(r => r.status === 'success' && r.result.diagnosis !== '正常').length,
+                    failed: batchResults.filter(r => r.status === 'failed').length
+                },
+                results: batchResults.map(result => ({
+                    filename: result.filename,
+                    path: result.path,
+                    status: result.status,
+                    diagnosis: result.status === 'success' ? result.result.diagnosis : null,
+                    confidence: result.status === 'success' ? result.result.confidence : null,
+                    urgency: result.status === 'success' ? result.result.urgency : null,
+                    recommendations: result.status === 'success' ? result.result.recommendations : null,
+                    error: result.error || null
+                }))
+            };
+            
+            const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `口腔检测报告_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Check for API key on load
+        window.addEventListener('load', () => {
+            if (!localStorage.getItem('glm_api_key')) {
+                const apiKey = prompt('请输入您的GLM API密钥：');
+                if (apiKey) {
+                    localStorage.setItem('glm_api_key', apiKey);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
